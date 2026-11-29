@@ -5,7 +5,7 @@ let saved;
 try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
 const state = saved || {sessions: [], clock: {base: 0, since: null, started: false}, quizzes: {}, diaryDraft: {}};
 state.diaryDraft ||= {};
-let page = 'home', active = null, diaryFilter = '', focusReturn = null;
+let page = 'home', active = null, practiceSubject = null, diaryFilter = '', focusReturn = null;
 const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 function persist() {
   try { localStorage.setItem(key, JSON.stringify(state)); }
@@ -40,20 +40,31 @@ const sum = sessions => sessions.reduce((total,s) => total+s.ms,0);
 const button = (action,label,primary=false) => '<button '+(primary?'class="primary" ':'')+'data-action="'+action+'">'+label+'</button>';
 const controls = () => button('toggle',state.clock.since !== null ? 'Pausar' : state.clock.started ? 'Retomar' : 'Iniciar estudo',true)+(state.clock.started ? button('finish','Encerrar e registrar'):'');
 const practiceButton = id => '<button data-quiz="'+id+'">'+(state.quizzes[id] ? (state.quizzes[id].done ? 'Ver resultado' : 'Continuar simulado') : 'Praticar')+'</button>';
+const subjectPracticeButton = id => '<button data-practice-subject="'+id+'">Ver assuntos</button>';
+const quizQuestions = id => practiceTopics[id]?.questions || bank[id];
 const choices = () => subjects.map(s=>'<option value="'+s.id+'">'+s.name+'</option>').join('');
 $('subject').innerHTML='<option value="">Selecione</option>'+choices();
 function home() {
-  return '<p class="eyebrow">PMPE · Soldado QPMG</p><h1>Seu painel de estudos</h1><p class="muted">Acompanhe as horas, registre o que aprendeu e pratique por matéria.</p><div class="dashboard"><section class="clockbox" aria-label="Cronômetro"><strong>Cronômetro de estudo</strong><div class="digits" data-clock></div><div class="actions">'+controls()+button('focus','Tela cheia')+'</div></section><section class="panel"><h2>Seu progresso</h2><div class="stats"><div class="stat">Tempo estudado <strong>'+duration(sum(state.sessions))+'</strong></div><div class="stat">Sessões registradas <strong>'+state.sessions.length+'</strong></div><div class="stat">Questões respondidas <strong>'+Object.values(state.quizzes).reduce((n,q)=>n+q.answers.length,0)+'</strong></div></div></section></div><h2>Horas por matéria</h2><div class="cards">'+subjects.map(s=>{const logs=state.sessions.filter(l=>l.id===s.id);return '<article class="card"><h3>'+s.name+'</h3><strong class="hours">'+duration(sum(logs))+'</strong><small>'+logs.length+' '+(logs.length===1?'sessão':'sessões')+'</small><div class="actions"><button data-diary="'+s.id+'">Ver diário</button>'+(s.id==='red'?'':practiceButton(s.id))+'</div></article>';}).join('')+'</div>';
+  return '<p class="eyebrow">PMPE · Soldado QPMG</p><h1>Seu painel de estudos</h1><p class="muted">Acompanhe as horas, registre o que aprendeu e pratique por matéria.</p><div class="dashboard"><section class="clockbox" aria-label="Cronômetro"><strong>Cronômetro de estudo</strong><div class="digits" data-clock></div><div class="actions">'+controls()+button('focus','Tela cheia')+'</div></section><section class="panel"><h2>Seu progresso</h2><div class="stats"><div class="stat">Tempo estudado <strong>'+duration(sum(state.sessions))+'</strong></div><div class="stat">Sessões registradas <strong>'+state.sessions.length+'</strong></div><div class="stat">Questões respondidas <strong>'+Object.values(state.quizzes).reduce((n,q)=>n+q.answers.length,0)+'</strong></div></div></section></div><h2>Horas por matéria</h2><div class="cards">'+subjects.map(s=>{const logs=state.sessions.filter(l=>l.id===s.id);return '<article class="card"><h3>'+s.name+'</h3><strong class="hours">'+duration(sum(logs))+'</strong><small>'+logs.length+' '+(logs.length===1?'sessão':'sessões')+'</small><div class="actions"><button data-diary="'+s.id+'">Ver diário</button>'+(s.id==='red'?'':subjectPracticeButton(s.id))+'</div></article>';}).join('')+'</div>';
 }
 function diary() {
   const logs = state.sessions.filter(s=>!diaryFilter || s.id===diaryFilter).slice().reverse();
   return '<h1>Diário de estudos</h1><div class="panel section"><label>Filtrar por matéria<select id="diaryFilter"><option value="">Todas as matérias</option>'+choices()+'</select></label>'+ (logs.length ? logs.map(s=>'<article class="entry"><small>'+new Date(s.at).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Fortaleza'})+' · '+subjects.find(x=>x.id===s.id).name+' · '+duration(s.ms)+'</small><h3>'+escape(s.topic)+'</h3><p>'+escape(s.summary)+'</p></article>').join(''):'<p class="muted">Nenhuma sessão registrada para este filtro.</p>')+'</div>';
 }
 function practice() {
-  if (!active) return '<h1>Simulados por matéria</h1><p class="muted">300 questões autorais no formato de cinco alternativas, com correção imediata.</p><div class="cards section">'+subjects.filter(s=>s.id!=='red').map(s=>'<article class="card"><h3>'+s.name+'</h3><small>50 questões · '+(state.quizzes[s.id]?.answers.length||0)+' respondidas</small>'+practiceButton(s.id)+'</article>').join('')+'</div>';
-  const subject = subjects.find(s=>s.id===active);
+  if (!practiceSubject) {
+    return '<h1>Práticas por assunto</h1><p class="muted">Escolha a matéria para ver os blocos de 20 questões com correção imediata.</p><div class="cards section">'+subjects.filter(s=>bank[s.id]).map(s=>'<article class="card"><h3>'+s.name+'</h3>'+subjectPracticeButton(s.id)+'</article>').join('')+'</div>';
+  }
+  const subject = subjects.find(s=>s.id===practiceSubject);
+  if (!active) {
+    const cards = Object.entries(practiceTopics).filter(([,topic])=>topic.subject===subject.id).map(([id,topic])=>
+      '<article class="card"><h3>'+escape(topic.name)+'</h3><small>20 questões · '+(state.quizzes[id]?.answers.length||0)+' respondidas</small>'+practiceButton(id)+'</article>');
+    const previous = state.quizzes[subject.id] ? '<details class="section"><summary>Simulado anterior da matéria</summary>'+practiceButton(subject.id)+'</details>' : '';
+    return '<div class="actions">'+button('list','Todas as matérias')+'</div><h1 class="section">'+subject.name+'</h1><div class="cards section">'+cards.join('')+'</div>'+previous;
+  }
+  const topic = practiceTopics[active];
   const attempt = state.quizzes[active];
-  const questions = bank[active];
+  const questions = quizQuestions(active);
   let body;
   if (attempt.done) {
     const wrong = attempt.answers.map((a,i)=>({a,q:questions[attempt.order[i]]})).filter(x=>x.a!==0);
@@ -67,7 +78,7 @@ function practice() {
     const order = attempt.choices[i];
     body = '<p class="muted">Questão '+(i+1)+' de '+questions.length+' · '+escape(q.topic)+'</p><progress max="'+questions.length+'" value="'+attempt.answers.length+'" aria-label="Questões respondidas"></progress><h2 class="prompt" id="question" tabindex="-1">'+escape(q.prompt)+'</h2>'+order.map((n,j)=>'<button class="option '+(answered?(n===0?'correct':n===picked?'wrong':''):'')+'" data-answer="'+n+'" '+(answered?'disabled':'')+'><b>'+String.fromCharCode(65+j)+'</b><span>'+escape(q.options[n])+'</span></button>').join('')+(answered?'<div class="feedback '+(picked===0?'good':'bad')+'" id="feedback" tabindex="-1"><strong>'+(picked===0?'Você acertou':'Você errou. Gabarito '+String.fromCharCode(65+order.indexOf(0))+'.')+'</strong>'+(picked===0?'':'<p>Sua resposta: '+escape(q.options[picked])+'</p>')+'<p>'+escape(q.why)+'</p></div>'+button('next',i===questions.length-1?'Ver resultado':'Próxima questão',true):'');
   }
-  return '<div class="block"><div class="actions">'+button('list','Todas as matérias')+'</div><h1 class="section">'+subject.name+'</h1><section class="panel">'+body+'</section></div>';
+  return '<div class="block"><div class="actions">'+button('topics','Voltar aos assuntos')+'</div><h1 class="section">'+escape(topic?.name || subject.name)+'</h1><section class="panel">'+body+'</section></div>';
 }
 function render() {
   document.querySelectorAll('[data-page]').forEach(b=>b.dataset.page===page?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
@@ -103,12 +114,13 @@ function hideFocus() {
 }
 function pause() { state.clock.base=elapsed(); state.clock.since=null; }
 function shuffled(values) { for(let i=values.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[values[i],values[j]]=[values[j],values[i]];}return values; }
-function newAttempt(id) { return {order:shuffled(bank[id].map((_,i)=>i)),choices:bank[id].map(()=>shuffled([0,1,2,3,4])),answers:[],cursor:0,done:false}; }
+function newAttempt(id) { const questions=quizQuestions(id); return {order:shuffled(questions.map((_,i)=>i)),choices:questions.map(()=>shuffled([0,1,2,3,4])),answers:[],cursor:0,done:false}; }
 function navigate(next) { page=next; render(); window.scrollTo(0,0); }
 document.addEventListener('click',async event=>{
   const b=event.target.closest('button'); if(!b) return;
-  if(b.dataset.page){ active=null; diaryFilter=''; navigate(b.dataset.page); return; }
+  if(b.dataset.page){ active=null; practiceSubject=null; diaryFilter=''; navigate(b.dataset.page); return; }
   if(b.dataset.diary){ diaryFilter=b.dataset.diary; navigate('diary'); return; }
+  if(b.dataset.practiceSubject){ practiceSubject=b.dataset.practiceSubject; active=null; navigate('quiz'); return; }
   if(b.dataset.quiz){ active=b.dataset.quiz; state.quizzes[active] ||= newAttempt(active); persist(); navigate('quiz'); return; }
   if(b.dataset.answer!==undefined){ const attempt=state.quizzes[active]; if(attempt.cursor!==attempt.answers.length)return; attempt.answers.push(Number(b.dataset.answer)); persist(); render(); $('feedback').focus();return; }
   switch(b.dataset.action){
@@ -125,10 +137,11 @@ document.addEventListener('click',async event=>{
       for(const field of ['subject','topic','summary']) $(field).value=state.diaryDraft[field]||'';
       $('log').showModal();break;
     case 'cancel':$('log').close();showFocus();break;
-    case 'list':active=null;navigate('quiz');break;
+    case 'list':practiceSubject=null;active=null;navigate('quiz');break;
+    case 'topics':active=null;navigate('quiz');break;
     case 'next': {
       const a=state.quizzes[active];
-      if(a.cursor+1===bank[active].length)a.done=true;else a.cursor++;
+      if(a.cursor+1===quizQuestions(active).length)a.done=true;else a.cursor++;
       persist();navigate('quiz');$('question')?.focus();break;
     }
     case 'restart':state.quizzes[active]=newAttempt(active);persist();navigate('quiz');$('question')?.focus();break;
