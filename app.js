@@ -5,6 +5,7 @@ let saved;
 try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
 const state = saved || {sessions: [], clock: {base: 0, since: null, started: false}, quizzes: {}, diaryDraft: {}};
 state.diaryDraft ||= {};
+state.quizzes ||= {};
 let page = 'home', active = null, practiceSubject = null, diaryFilter = '', focusReturn = null;
 const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 function persist() {
@@ -39,13 +40,13 @@ const duration = ms => {const [h,m,s] = format(ms).split(':'); return h+' h '+m+
 const sum = sessions => sessions.reduce((total,s) => total+s.ms,0);
 const button = (action,label,primary=false) => '<button '+(primary?'class="primary" ':'')+'data-action="'+action+'">'+label+'</button>';
 const controls = () => button('toggle',state.clock.since !== null ? 'Pausar' : state.clock.started ? 'Retomar' : 'Iniciar estudo',true)+(state.clock.started ? button('finish','Encerrar e registrar'):'');
-const practiceButton = id => '<button data-quiz="'+id+'">'+(state.quizzes[id] ? (state.quizzes[id].done ? 'Ver resultado' : 'Continuar simulado') : 'Praticar')+'</button>';
+const practiceButton = id => '<button data-quiz="'+id+'">'+(state.quizzes[id] ? (state.quizzes[id].done ? 'Ver resultado' : 'Continuar prática') : 'Praticar')+'</button>';
 const subjectPracticeButton = id => '<button data-practice-subject="'+id+'">Ver assuntos</button>';
-const quizQuestions = id => practiceTopics[id]?.questions || bank[id];
+const quizQuestions = id => practiceTopics[id]?.questions || legacyPracticeTopics[id]?.questions || bank[id];
 const choices = () => subjects.map(s=>'<option value="'+s.id+'">'+s.name+'</option>').join('');
 $('subject').innerHTML='<option value="">Selecione</option>'+choices();
 function home() {
-  return '<p class="eyebrow">PMPE · Soldado QPMG</p><h1>Seu painel de estudos</h1><p class="muted">Acompanhe as horas, registre o que aprendeu e pratique por matéria.</p><div class="dashboard"><section class="clockbox" aria-label="Cronômetro"><strong>Cronômetro de estudo</strong><div class="digits" data-clock></div><div class="actions">'+controls()+button('focus','Tela cheia')+'</div></section><section class="panel"><h2>Seu progresso</h2><div class="stats"><div class="stat">Tempo estudado <strong>'+duration(sum(state.sessions))+'</strong></div><div class="stat">Sessões registradas <strong>'+state.sessions.length+'</strong></div><div class="stat">Questões respondidas <strong>'+Object.values(state.quizzes).reduce((n,q)=>n+q.answers.length,0)+'</strong></div></div></section></div><h2>Horas por matéria</h2><div class="cards">'+subjects.map(s=>{const logs=state.sessions.filter(l=>l.id===s.id);return '<article class="card"><h3>'+s.name+'</h3><strong class="hours">'+duration(sum(logs))+'</strong><small>'+logs.length+' '+(logs.length===1?'sessão':'sessões')+'</small><div class="actions"><button data-diary="'+s.id+'">Ver diário</button>'+(s.id==='red'?'':subjectPracticeButton(s.id))+'</div></article>';}).join('')+'</div>';
+  return '<p class="eyebrow">PMPE · Soldado QPMG</p><h1>Seu painel de estudos</h1><p class="muted">Acompanhe as horas, registre o que aprendeu e pratique por matéria.</p><div class="dashboard"><section class="clockbox" aria-label="Cronômetro"><strong>Cronômetro de estudo</strong><div class="digits" data-clock></div><div class="actions">'+controls()+button('focus','Tela cheia')+'</div></section><section class="panel"><h2>Seu progresso</h2><div class="stats"><div class="stat">Tempo estudado <strong>'+duration(sum(state.sessions))+'</strong></div><div class="stat">Sessões registradas <strong>'+state.sessions.length+'</strong></div><div class="stat">Questões respondidas <strong>'+Object.values(state.quizzes).reduce((n,q)=>n+q.answers.length,0)+'</strong></div></div></section></div><h2>Horas por matéria</h2><div class="cards">'+subjects.map(s=>{const logs=state.sessions.filter(l=>l.id===s.id);return '<article class="card"><h3>'+s.name+'</h3><strong class="hours">'+duration(sum(logs))+'</strong><small>'+logs.length+' '+(logs.length===1?'sessão':'sessões')+'</small><div class="actions"><button data-diary="'+s.id+'">Ver diário</button>'+(!bank[s.id]?'':subjectPracticeButton(s.id))+'</div></article>';}).join('')+'</div>';
 }
 function diary() {
   const logs = state.sessions.filter(s=>!diaryFilter || s.id===diaryFilter).slice().reverse();
@@ -59,10 +60,15 @@ function practice() {
   if (!active) {
     const cards = Object.entries(practiceTopics).filter(([,topic])=>topic.subject===subject.id).map(([id,topic])=>
       '<article class="card"><h3>'+escape(topic.name)+'</h3><small>20 questões · '+(state.quizzes[id]?.answers.length||0)+' respondidas</small>'+practiceButton(id)+'</article>');
-    const previous = state.quizzes[subject.id] ? '<details class="section"><summary>Simulado anterior da matéria</summary>'+practiceButton(subject.id)+'</details>' : '';
+    const previousIds = [subject.id, ...Object.keys(legacyPracticeTopics)
+      .filter(id => legacyPracticeTopics[id].subject === subject.id)]
+      .filter(id => state.quizzes[id]);
+    const previous = previousIds.length ? '<details class="section"><summary>Tentativas anteriores</summary>'+
+      previousIds.map(id => '<article class="entry"><strong>'+escape(legacyPracticeTopics[id]?.name || 'Simulado geral da matéria')+
+        '</strong><div class="actions">'+practiceButton(id)+'</div></article>').join('')+'</details>' : '';
     return '<div class="actions">'+button('list','Todas as matérias')+'</div><h1 class="section">'+subject.name+'</h1><div class="cards section">'+cards.join('')+'</div>'+previous;
   }
-  const topic = practiceTopics[active];
+  const topic = practiceTopics[active] || legacyPracticeTopics[active];
   const attempt = state.quizzes[active];
   const questions = quizQuestions(active);
   let body;
