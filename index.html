@@ -54,6 +54,9 @@ dialog{max-height:calc(100dvh - 2rem);overflow:auto}
 .essay-clock{font:750 clamp(2rem,7vw,3.5rem)/1.2 ui-monospace,monospace;color:var(--mint);margin:.6rem 0 1rem}
 .essay-preview{display:block;max-width:100%;max-height:22rem;margin:.75rem 0;border-radius:8px}
 .essay-report{overflow-wrap:anywhere}.essay-report details{margin:.75rem 0}.essay-report summary{cursor:pointer}
+#essay-theme{width:100%;min-width:0;max-width:100%;text-overflow:ellipsis}
+.essay-score,#essay-status:not(:empty){color:var(--mint);font-weight:750}
+.essay-score{font-size:clamp(1.25rem,4vw,1.65rem);margin:.75rem 0 .2rem}
 .essay-criteria{padding-left:1.2rem}.essay-criteria li{margin:.65rem 0}.essay-criteria p{margin:0}
 @media(max-width:760px){.essay-grid{grid-template-columns:1fr}}
 @media(max-width:600px){header nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -63,4 +66,4 @@ dialog{max-height:calc(100dvh - 2rem);overflow:auto}
 <footer>Soldado QPMG · <a href="https://auxilioconcursos.com.br/wp-content/uploads/2026/11/concurso-pm-pe-edital-1-2026.pdf" target="_blank" rel="noopener">Edital nº 001/2026</a> · Dados salvos neste navegador.</footer>
 <section class="focus" id="focus" hidden aria-label="Cronômetro em tela cheia"><div><p class="muted" id="focusState">Cronômetro de estudo</p><div class="digits" data-clock>00:00:00</div><div class="actions" id="focusActions"></div></div></section>
 <dialog id="log"><form id="logform"><h2>Registrar estudo</h2><p id="logtime" class="muted"></p><label>Matéria<select id="subject" required></select></label><label>Assunto<input id="topic" maxlength="140" required placeholder="Ex.: Concordância verbal"></label><label>O que você aprendeu?<textarea id="summary" maxlength="3000" required placeholder="Resuma com suas próprias palavras."></textarea></label><div id="formError" class="error" role="alert"></div><div class="actions"><button class="primary" type="submit">Salvar sessão</button><button type="button" data-action="cancel">Voltar ao cronômetro</button></div></form></dialog>
-<script src="bank.js?v=assuntos-1"></script><script src="practice.js?v=assuntos-1"></script><script src="essay.js?v=2"></script><script src="app.js?v=redacao-1"></script></html>
+<script src="bank.js?v=assuntos-1"></script><script src="practice.js?v=assuntos-1"></script><script src="essay.js?v=nota-1000-temas-20-v1"></script><script src="app.js?v=redacao-1"></script></html>
