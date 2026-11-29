@@ -46,7 +46,7 @@ const quizQuestions = id => practiceTopics[id]?.questions || legacyPracticeTopic
 const choices = () => subjects.map(s=>'<option value="'+s.id+'">'+s.name+'</option>').join('');
 $('subject').innerHTML='<option value="">Selecione</option>'+choices();
 function home() {
-  return '<p class="eyebrow">PMPE · Soldado QPMG</p><h1>Seu painel de estudos</h1><p class="muted">Acompanhe as horas, registre o que aprendeu e pratique por matéria.</p><div class="dashboard"><section class="clockbox" aria-label="Cronômetro"><strong>Cronômetro de estudo</strong><div class="digits" data-clock></div><div class="actions">'+controls()+button('focus','Tela cheia')+'</div></section><section class="panel"><h2>Seu progresso</h2><div class="stats"><div class="stat">Tempo estudado <strong>'+duration(sum(state.sessions))+'</strong></div><div class="stat">Sessões registradas <strong>'+state.sessions.length+'</strong></div><div class="stat">Questões respondidas <strong>'+Object.values(state.quizzes).reduce((n,q)=>n+q.answers.length,0)+'</strong></div></div></section></div><h2>Horas por matéria</h2><div class="cards">'+subjects.map(s=>{const logs=state.sessions.filter(l=>l.id===s.id);return '<article class="card"><h3>'+s.name+'</h3><strong class="hours">'+duration(sum(logs))+'</strong><small>'+logs.length+' '+(logs.length===1?'sessão':'sessões')+'</small><div class="actions"><button data-diary="'+s.id+'">Ver diário</button>'+(!bank[s.id]?'':subjectPracticeButton(s.id))+'</div></article>';}).join('')+'</div>';
+  return '<p class="eyebrow">PMPE · Soldado QPMG</p><h1>Seu painel de estudos</h1><p class="muted">Acompanhe as horas, registre o que aprendeu e pratique por matéria.</p><div class="dashboard"><section class="clockbox" aria-label="Cronômetro"><strong>Cronômetro de estudo</strong><div class="digits" data-clock></div><div class="actions">'+controls()+button('focus','Tela cheia')+'</div></section><section class="panel"><h2>Seu progresso</h2><div class="stats"><div class="stat">Tempo estudado <strong>'+duration(sum(state.sessions))+'</strong></div><div class="stat">Sessões registradas <strong>'+state.sessions.length+'</strong></div><div class="stat">Questões respondidas <strong>'+Object.values(state.quizzes).reduce((n,q)=>n+q.answers.length,0)+'</strong></div></div></section></div><h2>Horas por matéria</h2><div class="cards">'+subjects.map(s=>{const logs=state.sessions.filter(l=>l.id===s.id);return '<article class="card"><h3>'+s.name+'</h3><strong class="hours">'+duration(sum(logs))+'</strong><small>'+logs.length+' '+(logs.length===1?'sessão':'sessões')+'</small><div class="actions"><button data-diary="'+s.id+'">Ver diário</button>'+(s.id==='red'?'<button data-page="essay">Treinar redação</button>':!bank[s.id]?'':subjectPracticeButton(s.id))+'</div></article>';}).join('')+'</div>';
 }
 function diary() {
   const logs = state.sessions.filter(s=>!diaryFilter || s.id===diaryFilter).slice().reverse();
@@ -88,7 +88,8 @@ function practice() {
 }
 function render() {
   document.querySelectorAll('[data-page]').forEach(b=>b.dataset.page===page?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
-  $('main').innerHTML=page==='home'?home():page==='diary'?diary():practice();
+  $('main').innerHTML=page==='home'?home():page==='diary'?diary():page==='essay'?'':practice();
+  if (page==='essay') essay.mount($('main'));
   if ($('diaryFilter')) $('diaryFilter').value=diaryFilter;
   $('focusActions').innerHTML=controls()+button('exit','Sair da tela cheia');
   $('focusState').textContent=state.clock.since!==null?'Estudo em andamento':state.clock.started?'Estudo pausado':'Cronômetro de estudo';
